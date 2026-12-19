@@ -183,6 +183,22 @@ export function SettingsDrawer({
         </div>
 
         <label class="field-group">
+          <span class="field-label">Default note folder</span>
+          <input
+            type="text"
+            class="text-input"
+            value={settings.defaultNoteFolder}
+            placeholder="Vault root (e.g. Clippings)"
+            onInput={(e) =>
+              onUpdateSettings({
+                ...settings,
+                defaultNoteFolder: (e.target as HTMLInputElement).value
+              })
+            }
+          />
+        </label>
+
+        <label class="field-group">
           <span class="field-label">Always add tags</span>
           <input
             type="text"

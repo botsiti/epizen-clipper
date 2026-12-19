@@ -13,14 +13,14 @@ describe("Popup UI integration", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("renders Today preview card with highlights, switches to Library & Settings, and toggles Markdown preview", async () => {
+  it("renders Today preview, switches to Note (direct epizen://clip) and Library, and opens Settings", async () => {
     window.history.replaceState({}, "", "/?fixture=article&clean=1");
     const container = document.createElement("div");
     document.body.appendChild(container);
     render(<App />, container);
     await flush();
 
-    // Renders brand, tabs, editable serif title, and 2 highlights
+    // Today mode
     expect(container.textContent).toContain("Epizen Clipper");
     expect(container.textContent).toContain("Highlights (2)");
     expect(container.textContent).toContain("Send to Today");
@@ -28,20 +28,31 @@ describe("Popup UI integration", () => {
     const titleArea = container.querySelector<HTMLTextAreaElement>(".preview-title-input");
     expect(titleArea?.value).toContain("Quiet Local-First Tools");
 
-    // Switch to Library tab
+    // Switch to Note tab (direct epizen://clip inline)
     const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>("[role=\"tab\"]"));
+    const noteTab = tabs.find((t) => t.textContent?.includes("Note"))!;
+    noteTab.click();
+    await flush();
+
+    expect(container.textContent).toContain("Send to Note");
+    expect(container.textContent).toContain("Folder");
+    expect(container.querySelector(".budget-label")?.textContent).toMatch(/^Inline · /);
+
+    // Switch to Library tab (direct epizen://clip inline, no Folder override)
     const libraryTab = tabs.find((t) => t.textContent?.includes("Library"))!;
     libraryTab.click();
     await flush();
 
     expect(container.querySelector(".library-panel")).not.toBeNull();
     expect(container.textContent).toContain("Rating/books/");
-    expect(container.textContent).toContain("Copy & Open Epizen");
+    expect(container.textContent).toContain("Send to Library");
+    expect(container.querySelector(".budget-label")?.textContent).toMatch(/^Inline · /);
 
     // Toggle Markdown preview
     const previewBtn = container.querySelector<HTMLButtonElement>("[aria-label=\"Preview Markdown output\"]")!;
     previewBtn.click();
     await flush();
+    expect(container.querySelector(".md-preview-head")?.textContent).toContain("epizen://clip (inline)");
     expect(container.querySelector(".md-preview-code")?.textContent).toContain("Genre_book:");
 
     // Open Settings drawer
@@ -49,6 +60,7 @@ describe("Popup UI integration", () => {
     settingsBtn.click();
     await flush();
     expect(container.textContent).toContain("Capture defaults");
+    expect(container.textContent).toContain("Default note folder");
     expect(container.textContent).toContain("Templates");
   });
 

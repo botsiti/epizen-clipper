@@ -30,8 +30,8 @@ async function setBadgeCount(tabId: number | undefined, count: number): Promise<
 }
 
 async function openEpizenDeepLink(deepLinkUrl: string, preferredTabId?: number): Promise<void> {
-  if (!deepLinkUrl.startsWith("epizen://capture?")) {
-    throw new Error("Refused to open non-epizen capture URL.");
+  if (!deepLinkUrl.startsWith("epizen://capture?") && !deepLinkUrl.startsWith("epizen://clip?")) {
+    throw new Error("Refused to open non-epizen deep link.");
   }
 
   let tabId = preferredTabId;

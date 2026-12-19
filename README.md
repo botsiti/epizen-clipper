@@ -2,7 +2,7 @@
 
 A fast, dark Liquid Glass web clipper built for [Epizen](https://github.com/botsiti/epiZen).
 
-Epizen Clipper opens directly onto a live visual preview of the page you are reading, adapts to articles, videos, books, films, albums, podcasts, code repositories, and on-page highlights, and sends captures straight into Epizen through its native `epizen://capture` deep link.
+Epizen Clipper opens directly onto a live visual preview of the page you are reading, adapts to articles, videos, books, films, albums, podcasts, code repositories, and on-page highlights, and sends captures straight into Epizen through its native `epizen://capture` and `epizen://clip` deep links.
 
 ## Why It Exists
 
@@ -23,7 +23,7 @@ Most browser clippers inject background scripts into every tab, bundle heavy edi
   - **Library media:** Recognizes Goodreads, IMDb, Letterboxd, Spotify, Apple Music, Discogs, Pocket Casts, and YouTube pages and populates Epizen Library properties (`Author`/`Director`/`Artist`/`Channel`, `Year`, `Genre`, `Rating`, date fields, and `addedAt`).
   - **GitHub repositories, issues & PRs:** Extracts owner/repo, language/stars metadata, description, and clean summary.
   - **On-page highlighter (`Alt+Shift+H`):** Shadow DOM overlay with zero page CSS leakage. Select passages, undo individual highlights, and clip them together with citations into Today’s Daily Note.
-- **Epizen bridge with automatic length budgeting:** Validates every `epizen://capture` URL strictly against Epizen’s native parser (`url`, `title`, `text` whitelist; 24 KB total URL ceiling; 16 KB text ceiling; 512 B title ceiling). Long articles and full Library notes automatically copy the complete Markdown to the clipboard or download as `.md` without silently truncating.
+- **Epizen bridge (`epizen://capture` + `epizen://clip`) with automatic length budgeting:** Validates Today captures against `epizen://capture` (24 KB URI / 16 KB text / 512 B title) and Note/Library clips against `epizen://clip` (inline <= 24 KiB content & <= 64 KiB URI, transparent clipboard bridge up to 512 KiB, and `.md` download fallback above 512 KiB).
 - **Customizable templates:** Five built-in presets (`Daily Capture`, `Full Article Note`, `Video Note`, `Library Item`, `Highlights Only`) with `{{variable}}` interpolation and JSON import/export in the inline Settings drawer.
 
 ## Keyboard Shortcuts
@@ -78,9 +78,14 @@ Build outputs are written to:
 
 ## How It Connects to Epizen
 
-Epizen registers the `epizen://capture` URL handler on macOS (`src-tauri/src/quick_entry.rs`). When you clip a page:
+Epizen registers two validated native deep-link routes on macOS:
 
-1. **Today mode** builds a validated `epizen://capture?url=...&title=...&text=...` link and hands it to the OS without navigating away from your tab. Epizen opens Quick Entry pre-filled with your title, URL, personal note, highlights, and `#tags` so one `Cmd+Enter` appends to Today’s `### Captures` section.
-2. **Note & Library modes** generate standalone Markdown files (complete with YAML frontmatter matching Epizen’s `Rating/{books,kino,music,podcasts,youtube}` schemas). You can **Copy & Open Epizen**, **Copy .md**, or **Save .md** directly into your vault.
+1. **Today mode (`epizen://capture`)** — Builds a validated `epizen://capture?url=...&title=...&text=...` link and hands it to the OS without navigating away from your tab. Epizen opens Quick Entry pre-filled with your title, URL, personal note, highlights, and `#tags` so one `Cmd+Enter` appends to Today’s `### Captures` section.
+2. **Note & Library modes (`epizen://clip`, requires Epizen PR #83 / `0.33.0+`)** — Builds a strictly validated `epizen://clip` deep link (`kind=note|library`, `title` <= 200 B, `media=books|kino|music|podcasts|youtube` for Library or optional relative `folder` for Note, credential-stripped `http(s)` `url`):
+   - **Inline (`<= 24 KiB` Markdown and `<= 64 KiB` total URI):** Sends the Markdown directly in the URI without touching your clipboard.
+   - **Clipboard bridge (`> 24 KiB` up to `512 KiB`):** Copies full Markdown to the clipboard and opens `epizen://clip?...&source=clipboard` (strictly omitting `content`).
+   - **Above `512 KiB`:** Falls back cleanly to `.md` file download + clipboard copy.
+   - Epizen opens its compact confirmation review sheet before creating a non-colliding `.md` note (`Title.md` -> `Title (2).md`) and opening it in your vault.
+3. **Compatibility fallback:** **Copy** and **.md** buttons stay available on every screen and work with any Epizen or Obsidian version, including builds earlier than `0.33.0`.
 
 See [docs/ADR-0001-architecture.md](docs/ADR-0001-architecture.md) for the full design rationale.

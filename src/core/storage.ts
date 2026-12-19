@@ -6,6 +6,7 @@ const MAX_STORED_URLS = 200;
 
 export const DEFAULT_SETTINGS: ClipperSettings = {
   defaultDestination: "today",
+  defaultNoteFolder: "",
   autoTags: true,
   defaultTags: [],
   includeTimestampByDefault: false,

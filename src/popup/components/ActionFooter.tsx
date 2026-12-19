@@ -10,6 +10,19 @@ interface ActionFooterProps {
   onDownloadMarkdown: () => void;
 }
 
+function primaryLabelFor(destination: ClipDestination, plan: EpizenDeepLinkPlan): string {
+  if (plan.deliveryMode === "download-only") {
+    return "Download .md & Copy";
+  }
+  if (destination === "note") {
+    return "Send to Note";
+  }
+  if (destination === "library") {
+    return "Send to Library";
+  }
+  return plan.needsClipboardHandoff ? "Copy & Open Epizen" : "Send to Today";
+}
+
 export function ActionFooter({
   destination,
   plan,
@@ -18,10 +31,7 @@ export function ActionFooter({
   onCopyMarkdown,
   onDownloadMarkdown
 }: ActionFooterProps) {
-  const primaryLabel =
-    destination === "today" && !plan.needsClipboardHandoff
-      ? "Send to Today"
-      : "Copy & Open Epizen";
+  const primaryLabel = primaryLabelFor(destination, plan);
 
   return (
     <footer class="clipper-footer">

@@ -74,6 +74,39 @@ export function validateExternalUrl(raw: string): string | undefined {
   return parsed.toString();
 }
 
+
+/**
+ * Sanitizes an external http(s) URL for `epizen://clip?url=...` by stripping any embedded
+ * userinfo credentials (`username:password@`) and enforcing the 4096-byte & control-char limits.
+ */
+export function sanitizeExternalUrlForClip(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed || hasControlCharacters(trimmed)) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return undefined;
+  }
+  if (!parsed.hostname) {
+    return undefined;
+  }
+  if (parsed.username || parsed.password) {
+    parsed.username = "";
+    parsed.password = "";
+  }
+  const clean = parsed.toString();
+  if (utf8ByteLength(clean) > MAX_EXTERNAL_URL_BYTES) {
+    return undefined;
+  }
+  return clean;
+}
+
 export function resolveAbsoluteUrl(candidate: string | null | undefined, baseUrl: string): string | undefined {
   if (!candidate) return undefined;
   const trimmed = candidate.trim();

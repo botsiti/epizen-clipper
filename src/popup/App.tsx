@@ -61,6 +61,7 @@ function buildInitialDraft(page: ExtractedPage, settings: ClipperSettings): Clip
     title: page.title,
     url: page.canonicalUrl,
     note: "",
+    noteFolder: settings.defaultNoteFolder,
     tags: uniqueTags,
     includeTimestamp: Boolean(settings.includeTimestampByDefault && page.video?.timestampedUrl),
     includeFullContent: destination === "note",
@@ -263,6 +264,13 @@ export function App() {
   );
 
   const handlePrimaryAction = useCallback(async () => {
+    if (plan.deliveryMode === "download-only") {
+      await copyText(plan.fullMarkdown);
+      downloadMarkdown(plan.suggestedFileName, plan.fullMarkdown);
+      flashStatus(`Saved ${plan.suggestedFileName} and copied Markdown`);
+      return;
+    }
+
     if (plan.needsClipboardHandoff) {
       await copyText(plan.fullMarkdown);
     }
@@ -273,11 +281,22 @@ export function App() {
         url: plan.deepLinkUrl,
         tabId: activeTabId
       });
-    } else {
-      await copyText(plan.needsClipboardHandoff ? plan.fullMarkdown : plan.deepLinkUrl);
+    } else if (!plan.needsClipboardHandoff) {
+      await copyText(plan.deepLinkUrl);
     }
 
-    if (draft.destination === "today" && !plan.needsClipboardHandoff) {
+    if (plan.route === "clip") {
+      if (plan.deliveryMode === "clipboard") {
+        flashStatus("Copied & opened Epizen review");
+      } else if (draft.destination === "library") {
+        flashStatus("Sent to Epizen Library");
+      } else {
+        flashStatus("Sent note to Epizen");
+      }
+      return;
+    }
+
+    if (!plan.needsClipboardHandoff) {
       flashStatus("Sent to Epizen Today");
     } else {
       flashStatus("Copied .md and opened Epizen");
@@ -421,8 +440,6 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [extensionMode, handleDestinationChange, handlePrimaryAction, showPreview, showSettings]);
 
-  const formatBudget = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`);
-
   return (
     <>
       {!extensionMode && !cleanPreview && (
@@ -483,6 +500,24 @@ export function App() {
                 }
                 onSubmitPrimary={() => void handlePrimaryAction()}
               />
+
+              {draft.destination === "note" && (
+                <label class="field-group">
+                  <span class="field-label">Folder</span>
+                  <input
+                    type="text"
+                    class="text-input"
+                    value={draft.noteFolder ?? ""}
+                    placeholder="Vault root (e.g. Clippings)"
+                    onInput={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        noteFolder: (e.target as HTMLInputElement).value
+                      }))
+                    }
+                  />
+                </label>
+              )}
 
               {draft.destination === "library" && (
                 <LibraryFields
@@ -580,11 +615,7 @@ export function App() {
                     ))}
                   </select>
 
-                  <span class="budget-label">
-                    {draft.destination === "today"
-                      ? `${formatBudget(plan.bytes.totalDeepLink)} / 24 KB`
-                      : formatBudget(new TextEncoder().encode(plan.fullMarkdown).byteLength)}
-                  </span>
+                  <span class="budget-label">{plan.modeLabel}</span>
                 </div>
               </div>
 

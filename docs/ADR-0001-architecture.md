@@ -27,13 +27,16 @@ Inspection of `botsiti/epiZen` (`origin/main`) establishes three concrete integr
 - **Zero third-party dependencies in `src/core/`**: URL normalization, Schema.org JSON-LD / OpenGraph parsing, site-specific detectors, lightweight article reader scoring, HTML-to-Markdown conversion, template rendering, and `epizen://capture` serialization are pure TypeScript modules with full Vitest coverage.
 - **No permanent content scripts (`content_scripts` omitted from manifests):** Extraction (`content/extractPage.js`) and the Shadow DOM highlighter (`content/highlighter.js`) are injected on demand via `chrome.scripting.executeScript` using `activeTab`. Browsing performance on unclipped pages is strictly zero-overhead, and users never see a scary "Read and change all your data on all websites" permission prompt.
 
-### 2. Delivery Bridge: `epizen://capture` + Automatic Overflow & File Handoff
-- **Primary transport:** `epizen://capture?url=...&title=...&text=...`, launched via `chrome.tabs.update(tabId, { url })` (which hands off to macOS LaunchServices without replacing the loaded tab or opening an orphan tab, with safe fallbacks where needed).
-- **Zero-host-setup universality:** Works identically across Chrome, Arc, Brave, Edge, Firefox, and Safari on macOS without a Native Messaging helper.
-- **Payload budgeting & overflow protection:** `src/core/epizenBridge.ts` measures exact UTF-8 byte lengths of `url`, `title`, `text`, and the fully percent-encoded `epizen://capture?...` URI before dispatch.
-  - If a Today capture fits inside all Epizen ceilings, it dispatches directly.
-  - If a capture exceeds the 16 KB `text` or 24 KB total URL ceiling (or when clipping a full-article `Note` or standalone `Library` file with YAML frontmatter), the bridge copies the complete Markdown to the clipboard and builds a concise, within-budget `epizen://capture` summary link (plus offers 1-click **Copy .md** and **Save .md** download).
-- **Capture prose cleanliness:** Because Epizen’s `formatCaptureEntry` sanitizes raw Markdown headings/lists inside `### Captures` bullets, Today captures format highlights and notes as clean, unescaped prose lines with inline `#tags`, whereas Note and Library exports emit full structured Markdown with YAML frontmatter.
+### 2. Delivery Bridge: `epizen://capture` (Today) + `epizen://clip` (Note & Library)
+- **Primary transports:**
+  - **Today (`epizen://capture`):** `epizen://capture?url=...&title=...&text=...` (strict whitelist, 512 B title / 16 KB text / 24 KB total URI) opens Epizen Quick Entry for Today’s `### Captures` section.
+  - **Note & Library (`epizen://clip`, Epizen PR #83 / ADR-0010 / `0.33.0+`):** `epizen://clip?kind=note|library&title=...&source=inline|clipboard...` opens Epizen’s Clip Review sheet for atomic non-colliding `.md` note creation (`Title.md` -> `Title (2).md`):
+    - Strict whitelist: `kind`, `title` (`<= 200` UTF-8 bytes), `media` (`books|kino|music|podcasts|youtube`, `library` only), `folder` (relative path `<= 240` B, max depth 8, no `..`/hidden segments, `note` only), `source` (`inline|clipboard`), `content` (`<= 24 KiB`, `inline` only and strictly omitted for `clipboard`), `url` (credential-stripped `http(s)`, `<= 4096` B), `open` (`1|0`).
+    - **Inline tier (`<= 24 KiB` normalized Markdown and `<= 64 KiB` encoded URI):** Launches `source=inline` directly without modifying the user’s clipboard.
+    - **Clipboard bridge tier (`> 24 KiB` or URI `> 64 KiB`, up to `512 KiB`):** Copies full Markdown to clipboard first, then launches `source=clipboard` with `content` omitted.
+    - **Download fallback (`> 512 KiB`):** Downloads `.md` and copies full Markdown to clipboard without emitting an oversized URI.
+- **Launch & zero-host universality:** Both routes launch via `chrome.tabs.update(tabId, { url })` across Chrome, Arc, Brave, Edge, Firefox, and Safari on macOS with zero Native Messaging host setup, while **Copy** and **.md** remain available for older Epizen builds (`< 0.33.0`).
+- **Capture prose cleanliness:** Today captures format highlights and notes as clean, unescaped prose lines with inline `#tags` matching `formatCaptureEntry`, whereas Note and Library clips emit complete structured Markdown with YAML frontmatter.
 
 ### 3. On-Page Highlighter Isolation
 - The highlighter mounts its floating control bar inside a **closed-style isolated Shadow DOM host** (`#epizen-clipper-host`) with scoped custom highlight styles injected only while active.
@@ -48,9 +51,10 @@ Inspection of `botsiti/epiZen` (`origin/main`) establishes three concrete integr
 ### 5. Zero Telemetry & Local-First Privacy
 - No outbound network calls, no analytics, no remote fonts (uses system SF Pro / New York / SF Mono stacks matching `DESIGN.md`), and strict sanitization of all extracted URLs (`http:` / `https:` only, stripping credentials and common tracking parameters).
 
-## Optional Future Epizen Desktop Enhancement
+## Desktop Compatibility
 
-Today’s integration works cleanly with zero changes to `botsiti/epiZen`. In a future Epizen release, adding an optional `epizen://clip` route (or accepting a `mode=note|library` hint paired with explicit clipboard read confirmation inside Quick Entry) would allow Epizen desktop to preview and save full-length Markdown articles and `Rating/` Library notes directly into the vault in one step without needing `.md` file download or manual paste.
+- `epizen://capture` works with existing Epizen releases containing Quick Entry deep-link support.
+- `epizen://clip` pairs with Epizen PR #83 (`0.33.0+`, ADR-0010). Users on earlier Epizen builds can use the one-click **Copy** and **.md** buttons on Note and Library clips without losing any formatting.
 
 ## Consequences
 

@@ -84,6 +84,7 @@ export interface ClipTemplate {
 
 export interface ClipperSettings {
   defaultDestination: ClipDestination | "auto";
+  defaultNoteFolder: string;
   autoTags: boolean;
   defaultTags: string[];
   includeTimestampByDefault: boolean;
@@ -97,6 +98,7 @@ export interface ClipDraft {
   title: string;
   url: string;
   note: string;
+  noteFolder?: string;
   tags: string[];
   includeTimestamp: boolean;
   includeFullContent: boolean;
@@ -108,22 +110,33 @@ export interface ClipDraft {
   libraryRating: string;
 }
 
+export type EpizenDeliveryRoute = "capture" | "clip" | "download-only";
+
+export type EpizenDeliveryMode = "direct" | "inline" | "clipboard" | "download-only";
+
 export interface EpizenDeepLinkPlan {
-  /** Validated epizen://capture?... URI ready to open, guaranteed within Epizen limits. */
+  /** Which Epizen desktop route handles this clip. */
+  route: EpizenDeliveryRoute;
+  /** Transport mode: capture direct, clip inline, clip/capture clipboard bridge, or >512 KiB download fallback. */
+  deliveryMode: EpizenDeliveryMode;
+  /** Validated epizen://capture?... or epizen://clip?... URI ready to open (empty when download-only). */
   deepLinkUrl: string;
   /** Complete rendered Markdown document (always untruncated). */
   fullMarkdown: string;
   /** Suggested filename when downloading as .md. */
   suggestedFileName: string;
-  /** True when payload exceeded epizen://capture limits or destination is Note/Library requiring clipboard/file handoff. */
+  /** True when full Markdown must be written to clipboard prior to launching Epizen (or for >512 KiB fallback). */
   needsClipboardHandoff: boolean;
-  /** Human-readable explanation when truncated/budgeted for deep link. */
+  /** Concise mode + byte label for compact UI indicators (e.g. "Inline · 4.2 KB"). */
+  modeLabel: string;
+  /** Optional helper or overflow note shown above the footer action bar. */
   overflowReason?: string;
-  /** Exact UTF-8 byte measurements matching botsiti/epiZen quick_entry.rs checks. */
+  /** Exact UTF-8 byte measurements matching botsiti/epiZen Rust validators. */
   bytes: {
     urlParam: number;
     titleParam: number;
     textParam: number;
+    contentBytes: number;
     totalDeepLink: number;
   };
 }
